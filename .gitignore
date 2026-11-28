@@ -102,7 +102,10 @@ web/.vite/
 .idea/
 .cursor/
 .windsurf/
-.agents/
+# Antigravity: ignore local agent state, but track the shared rules and skills.
+.agents/*
+!.agents/rules/
+!.agents/skills/
 scratch/
 *.suo
 *.ntvs*
