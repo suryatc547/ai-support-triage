@@ -79,9 +79,10 @@ def forward_ticket_email(ticket: models.Ticket, assignee: models.User) -> bool:
     if not user or not password:
         logger.warning(
             "SMTP credentials not configured (set SMTP_USER/SMTP_PASSWORD or "
-            "IMAP_EMAIL/IMAP_PASSWORD). Skipping email forward for ticket #%s to %s.",
+            "IMAP_EMAIL/IMAP_PASSWORD). Skipping email forward for ticket #%s to "
+            "assignee #%s.",
             getattr(ticket, "id", None),
-            assignee.email,
+            getattr(assignee, "id", None),
         )
         return False
 
@@ -103,10 +104,9 @@ def forward_ticket_email(ticket: models.Ticket, assignee: models.User) -> bool:
                 server.send_message(msg)
 
         logger.info(
-            "Forwarded ticket #%s to %s <%s> for %s via %s:%s",
+            "Forwarded ticket #%s to assignee #%s (%s) via %s:%s",
             ticket.id,
-            assignee.name,
-            assignee.email,
+            assignee.id,
             assignee.department,
             host,
             port,
@@ -117,10 +117,9 @@ def forward_ticket_email(ticket: models.Ticket, assignee: models.User) -> bool:
         # a compact warning with the exception reason keeps sync logs actionable and readable
         # while the per-run summary in imap_service surfaces aggregate failure counts.
         logger.warning(
-            "Failed to forward ticket #%s to %s <%s> via SMTP (%s:%s): %s",
+            "Failed to forward ticket #%s to assignee #%s via SMTP (%s:%s): %s",
             ticket.id,
-            assignee.name,
-            assignee.email,
+            assignee.id,
             host,
             port,
             exc,

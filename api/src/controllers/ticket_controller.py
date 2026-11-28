@@ -1,5 +1,5 @@
 import json
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import or_
@@ -14,6 +14,7 @@ from ..services.rag import process_ticket_via_rag
 router = APIRouter()
 
 DbSession = Annotated[Session, Depends(database.get_db)]
+SecurityFilter = Literal["all", "flagged", "quarantined", "suspicious"]
 
 
 def _parse_findings(raw: str | None) -> list[dict[str, object]]:
@@ -31,7 +32,7 @@ def _parse_findings(raw: str | None) -> list[dict[str, object]]:
         return []
 
 
-def _serialize_ticket(t: models.Ticket) -> dict:
+def _serialize_ticket(t: models.Ticket) -> dict[str, object]:
     return {
         "id": t.id,
         "subject": t.subject,
@@ -59,10 +60,10 @@ def _serialize_ticket(t: models.Ticket) -> dict:
 def get_tickets(
     db: DbSession,
     search: str | None = Query(default=None),
-    security: str | None = Query(default=None),
+    security: Annotated[SecurityFilter | None, Query()] = None,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
-):
+) -> dict[str, object]:
     query = db.query(models.Ticket)
 
     if search:
@@ -77,14 +78,8 @@ def get_tickets(
         )
 
     if security and security != "all":
-        quarantine = "quarantined"
-        flagged = "flagged"
         if security == "suspicious":
             query = query.filter(models.Ticket.security_flag.isnot(None))
-        elif security == "quarantined":
-            query = query.filter(models.Ticket.security_flag == quarantine)
-        elif security == "flagged":
-            query = query.filter(models.Ticket.security_flag == flagged)
         else:
             query = query.filter(models.Ticket.security_flag == security)
 
@@ -106,13 +101,13 @@ def get_tickets(
 
 
 @router.get("/api/users", response_model=list[UserOut])
-def get_users(db: DbSession):
+def get_users(db: DbSession) -> list[dict[str, object]]:
     users = db.query(models.User).all()
     return [{"id": u.id, "name": u.name, "department": u.department} for u in users]
 
 
 @router.post("/api/sync")
-def trigger_sync(background_tasks: BackgroundTasks, db: DbSession):
+def trigger_sync(background_tasks: BackgroundTasks, db: DbSession) -> dict[str, str]:
     # Trigger an IMAP sync via background task
     background_tasks.add_task(fetch_and_process_emails)
     return {"message": "Email sync triggered in background"}
@@ -126,7 +121,7 @@ def _get_ticket_or_404(db: Session, ticket_id: int) -> models.Ticket:
 
 
 @router.post("/api/tickets/{ticket_id}/assign", response_model=TicketOut)
-def assign_ticket(ticket_id: int, payload: TicketAssignIn, db: DbSession):
+def assign_ticket(ticket_id: int, payload: TicketAssignIn, db: DbSession) -> dict[str, object]:
     """Manually assign (or unassign) a ticket to a support staff member.
 
     Only a human triggers this endpoint — unlike the RAG pipeline it overrides
@@ -161,7 +156,7 @@ def assign_ticket(ticket_id: int, payload: TicketAssignIn, db: DbSession):
 
 
 @router.post("/api/tickets/{ticket_id}/reanalyze", response_model=TicketOut)
-def reanalyze_ticket(ticket_id: int, db: DbSession):
+def reanalyze_ticket(ticket_id: int, db: DbSession) -> dict[str, object]:
     """Re-run the RAG classifier over a stored ticket's subject/body.
 
     Updates ``ticket_type`` and, when the analysis is decisive, the assignee.

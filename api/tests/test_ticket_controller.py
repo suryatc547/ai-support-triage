@@ -1,17 +1,26 @@
 """Tests for ticket assignment / re-analysis controller endpoints."""
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
-from src.controllers.ticket_controller import assign_ticket, reanalyze_ticket
+from src.controllers.ticket_controller import assign_ticket, reanalyze_ticket, router
+from src.models import database
 from src.models.models import Base, Ticket, TicketAuditLog, User
 
 
 @pytest.fixture
 def db_session():
-    engine = create_engine("sqlite:///:memory:")
+    # One shared connection so TestClient's worker thread sees the same
+    # in-memory schema as the test (the API runs sync routes in a threadpool).
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 
     @event.listens_for(engine, "connect")
     def _enable_sqlite_fks(dbapi_connection, _connection_record):
@@ -61,6 +70,25 @@ def _audit_events(session, ticket_id: int) -> list[TicketAuditLog]:
         .order_by(TicketAuditLog.id)
         .all()
     )
+
+
+def _client_with_db(session) -> TestClient:
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[database.get_db] = lambda: session
+    return TestClient(app)
+
+
+class TestSecurityFilterValidation:
+    def test_rejects_unknown_security_filter(self, db_session):
+        """An unknown filter is a client error, not an empty result set."""
+        response = _client_with_db(db_session).get("/api/tickets?security=banana")
+        assert response.status_code == 422
+
+    def test_accepts_known_security_filter(self, db_session):
+        response = _client_with_db(db_session).get("/api/tickets?security=flagged")
+        assert response.status_code == 200
+        assert response.json()["items"] == []
 
 
 class TestAssignTicket:

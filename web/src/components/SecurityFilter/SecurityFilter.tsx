@@ -21,6 +21,7 @@ export function SecurityFilter({ value, onChange }: SecurityFilterProps) {
           key={opt.value}
           className={`security-filter-btn ${value === opt.value ? 'active' : ''}`}
           onClick={() => onChange(opt.value)}
+          aria-pressed={value === opt.value}
           type="button"
         >
           {opt.label}

@@ -13,6 +13,7 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
       <button
         className={`view-toggle-btn ${view === 'cards' ? 'active' : ''}`}
         onClick={() => onChange('cards')}
+        aria-pressed={view === 'cards'}
         type="button"
       >
         Cards
@@ -20,6 +21,7 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
       <button
         className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
         onClick={() => onChange('list')}
+        aria-pressed={view === 'list'}
         type="button"
       >
         List

@@ -305,7 +305,7 @@ def _score(findings: list[Finding]) -> int:
     return sum(cfg.SEVERITY_WEIGHTS.get(f.severity, 0) for f in findings)
 
 
-def _verdict(findings: list[Finding], score: int, email_addr: str) -> tuple[str, str | None]:
+def _verdict(findings: list[Finding], score: int) -> tuple[str, str | None]:
     """Decide the verdict and human reason from the collected findings."""
     if any(f.severity == "high" for f in findings):
         reasons = [f.message for f in findings if f.severity == "high"]
@@ -347,7 +347,7 @@ def validate_email(message: EmailMessage) -> ValidationResult:
     findings.extend(_check_attachments(message))
 
     score = _score(findings)
-    verdict, quarantined_reason = _verdict(findings, score, sender_addr)
+    verdict, quarantined_reason = _verdict(findings, score)
 
     return ValidationResult(
         verdict=verdict,

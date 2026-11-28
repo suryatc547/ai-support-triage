@@ -12,7 +12,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     },
   });
   if (!response.ok) {
-    throw new Error(`Request failed (status ${response.status})`);
+    // Prefer the API's `detail` message over a generic status string so the
+    // error state shows the real cause (e.g. "Assignee not found").
+    const body: { detail?: unknown } | null = await response.json().catch(() => null);
+    const detail = body && typeof body.detail === 'string' ? body.detail.trim() : '';
+    throw new Error(detail || `Request failed (status ${response.status})`);
   }
   return (await response.json()) as T;
 }

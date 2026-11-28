@@ -3,8 +3,13 @@ Seed script to populate the support staff database with initial users and their 
 Run once with: python -m src.scripts.seed_data
 """
 
+import logging
+
+from ..logging_config import setup_logging
 from ..models.database import SessionLocal, init_db
 from ..models.models import User
+
+logger = logging.getLogger(__name__)
 
 SUPPORT_STAFF = [
     {
@@ -65,7 +70,7 @@ SUPPORT_STAFF = [
 ]
 
 
-def seed():
+def seed() -> None:
     init_db()
     db = SessionLocal()
     try:
@@ -99,19 +104,20 @@ def seed():
 
                 if changed:
                     updated += 1
-                    print(f"  * Updated: {staff['name']} <{email}>")
+                    logger.info("Updated: %s <%s>", staff["name"], email)
                 else:
-                    print(f"  - Unchanged: {staff['name']} <{email}>")
+                    logger.info("Unchanged: %s <%s>", staff["name"], email)
             else:
                 db.add(User(**staff))
                 added += 1
-                print(f"  + Added: {staff['name']} <{email}>")
+                logger.info("Added: %s <%s>", staff["name"], email)
         db.commit()
-        print(f"\nSeeding complete. {added} added, {updated} updated.")
+        logger.info("Seeding complete. %d added, %d updated.", added, updated)
     finally:
         db.close()
 
 
 if __name__ == "__main__":
-    print("Seeding support staff...\n")
+    setup_logging()
+    logger.info("Seeding support staff...")
     seed()

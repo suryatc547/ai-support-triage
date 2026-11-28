@@ -51,7 +51,7 @@ class TraceIdMiddleware:
       and debugging tooling can correlate downstream work.
     """
 
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -68,7 +68,7 @@ class TraceIdMiddleware:
         start = time.perf_counter()
         status: list[int] = []
 
-        async def send_wrapper(message):
+        async def send_wrapper(message: dict) -> None:
             if message["type"] == "http.response.start":
                 status.append(message["status"])
                 headers = list(message.get("headers", []))
@@ -97,7 +97,7 @@ class APIKeyMiddleware:
     stay open so the API remains explorable.
     """
 
-    def __init__(self, app: ASGIApp, api_keys: tuple[str, ...] | None = None):
+    def __init__(self, app: ASGIApp, api_keys: tuple[str, ...] | None = None) -> None:
         self.app = app
         self._keys = api_keys if api_keys is not None else config.api_keys
 

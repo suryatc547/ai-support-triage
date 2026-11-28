@@ -119,7 +119,6 @@ def check_staff_workload_tool(
                     "user_id": u.id,
                     "name": u.name,
                     "department": u.department,
-                    "email": u.email,
                     "open_tickets": open_count,
                 }
             )

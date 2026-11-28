@@ -1,7 +1,9 @@
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import create_engine, event, inspect, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from .models import Base
 
@@ -14,7 +16,7 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 _BUSY_TIMEOUT_MS = 5000
 
 
-def _apply_sqlite_pragmas(dbapi_connection, connection_record):
+def _apply_sqlite_pragmas(dbapi_connection: Any, connection_record: Any) -> None:
     """Configure per-connection SQLite pragmas for safe concurrent access.
 
     By default SQLite does not enforce foreign keys and fails fast (rather
@@ -39,7 +41,7 @@ def _apply_sqlite_pragmas(dbapi_connection, connection_record):
 event.listen(engine, "connect", _apply_sqlite_pragmas)
 
 
-def _run_lightweight_migrations():
+def _run_lightweight_migrations() -> None:
     """Additively migrate the SQLite schema to match the current models.
 
     SQLAlchemy's `create_all` only creates missing tables — it never adds
@@ -80,12 +82,12 @@ def _run_lightweight_migrations():
                 conn.execute(text("ALTER TABLE tickets ADD COLUMN validation_findings TEXT"))
 
 
-def init_db():
+def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     _run_lightweight_migrations()
 
 
-def get_db():
+def get_db() -> Iterator[Session]:
     db = SessionLocal()
     try:
         yield db

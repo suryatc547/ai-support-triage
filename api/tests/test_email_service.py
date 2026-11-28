@@ -1,3 +1,4 @@
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -104,6 +105,30 @@ def test_forward_ticket_email_starttls_success(monkeypatch):
         mock_server.send_message.assert_called_once()
         sent_msg = mock_server.send_message.call_args[0][0]
         assert sent_msg["To"] == "it-admin-test@yopmail.com"
+
+
+def test_forward_logs_do_not_leak_assignee_email(monkeypatch, caplog):
+    """Staff email is PII; logs must identify the assignee by id, not address."""
+    monkeypatch.setattr(
+        "src.services.email_service.smtp_config",
+        {
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "user": "support@gmail.com",
+            "password": "secret-password",
+        },
+    )
+    ticket = _mock_ticket()
+    assignee = _mock_user()
+
+    mock_server = MagicMock()
+    with patch("smtplib.SMTP", return_value=mock_server):
+        mock_server.__enter__.return_value = mock_server
+        with caplog.at_level(logging.INFO, logger="src.services.email_service"):
+            assert forward_ticket_email(ticket, assignee) is True
+
+    assert assignee.email not in caplog.text
+    assert "assignee #2" in caplog.text
 
 
 def test_forward_ticket_email_ssl_success(monkeypatch):

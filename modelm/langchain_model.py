@@ -144,12 +144,13 @@ class LocalSupportChatModel(BaseChatModel):
         self, messages: Sequence[BaseMessage | tuple[str, str]]
     ) -> tuple[str, str, str]:
         """Extract subject, body, and user_context from prompt messages."""
-        full_text = ""
+        parts: list[str] = []
         for m in messages:
             if isinstance(m, tuple):
-                full_text += f"\n{m[1]}"
+                parts.append(f"\n{m[1]}")
             elif hasattr(m, "content"):
-                full_text += f"\n{m.content}"
+                parts.append(f"\n{m.content}")
+        full_text = "".join(parts)
 
         # Extract Subject and Body from standard RAG prompt template without
         # leaking subsequent sections (e.g., ROUTING POLICY CONTEXT).
@@ -237,7 +238,10 @@ class LocalSupportChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> ChatResult:
         self._ensure_loaded()
-        assert self._classifier is not None
+        if self._classifier is None:
+            # ``assert`` would vanish under ``python -O`` and leave a None
+            # classifier to fail later with an opaque AttributeError.
+            raise RuntimeError("Local support classifier failed to load")
 
         subject, body, full_prompt = self._extract_ticket_text(messages)
         query = f"{subject}\n{body}".strip()

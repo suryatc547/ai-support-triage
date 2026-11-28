@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './TicketDetail.css';
 import { apiFetch } from '../../api';
 import type { Ticket, User } from '../../types';
@@ -15,6 +15,8 @@ export function TicketDetail({ ticket, onClose, onUpdated }: TicketDetailProps) 
   const [selectedAssignee, setSelectedAssignee] = useState<number | ''>('');
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const needsTriage = ticket.assignee === null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -26,12 +28,19 @@ export function TicketDetail({ ticket, onClose, onUpdated }: TicketDetailProps) 
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // Move focus into the dialog on open and restore it to the trigger on close.
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => previouslyFocused?.focus();
+  }, []);
+
   // Load the staff directory only when the ticket needs triage.
   useEffect(() => {
-    let isMounted = true;
-    if (ticket.assignee) {
+    if (!needsTriage) {
       return;
     }
+    let isMounted = true;
     apiFetch<User[]>('/api/users')
       .then((data) => {
         if (isMounted) {
@@ -46,7 +55,7 @@ export function TicketDetail({ ticket, onClose, onUpdated }: TicketDetailProps) 
     return () => {
       isMounted = false;
     };
-  }, [ticket.assignee]);
+  }, [needsTriage]);
 
   const handleReanalyze = async () => {
     setActing(true);
@@ -95,8 +104,14 @@ export function TicketDetail({ ticket, onClose, onUpdated }: TicketDetailProps) 
   });
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="modal-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ticket-detail-title"
+    >
+      <div className="modal" ref={dialogRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-header-left">
             <span className="ticket-type">{ticket.ticket_type}</span>
@@ -107,7 +122,9 @@ export function TicketDetail({ ticket, onClose, onUpdated }: TicketDetailProps) 
           </button>
         </div>
 
-        <h2 className="modal-subject">{ticket.subject}</h2>
+        <h2 className="modal-subject" id="ticket-detail-title">
+          {ticket.subject}
+        </h2>
 
         <div className="modal-meta">
           <div className="meta-item">

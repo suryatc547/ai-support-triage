@@ -124,6 +124,13 @@ def test_check_staff_workload_tool(db_session):
     assert workloads[0]["open_tickets"] == 0
 
 
+def test_check_staff_workload_tool_excludes_staff_email(db_session):
+    """Workload results flow into the agent trajectory; keep staff email out."""
+    workloads = check_staff_workload_tool(db_session)
+    assert workloads
+    assert all("email" not in entry for entry in workloads)
+
+
 def test_draft_resolution_tool():
     it_draft = draft_resolution_tool("it_support", "My VPN is stuck on connecting", "")
     assert "VPN" in it_draft

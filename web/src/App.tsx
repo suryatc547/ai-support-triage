@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './index.css'
 import { apiFetch } from './api'
 import { TicketCard } from './components/TicketCard/TicketCard'
@@ -16,7 +16,7 @@ const MIN_LOADER_MS = 250;
 // how long to keep the Sync button in its "syncing" state.
 const SYNC_REFRESH_MS = 3000;
 
-function App() {
+export function App() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -32,9 +32,20 @@ function App() {
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
+  const syncTimers = useRef<number[]>([]);
+
+  // Clear any pending sync timers when the dashboard unmounts.
+  useEffect(() => {
+    const timers = syncTimers.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.length = 0;
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
+    let loaderTimer: ReturnType<typeof setTimeout> | undefined;
 
     const load = async () => {
       setLoading(true);
@@ -67,17 +78,18 @@ function App() {
         // perceptible even when the (local) API responds almost instantly.
         const elapsed = Date.now() - startedAt;
         const remaining = Math.max(0, MIN_LOADER_MS - elapsed);
-        setTimeout(() => {
-          if (isMounted) {
-            setLoading(false);
-          }
-        }, remaining);
+        if (isMounted) {
+          loaderTimer = setTimeout(() => setLoading(false), remaining);
+        }
       }
     };
 
     load();
     return () => {
       isMounted = false;
+      if (loaderTimer !== undefined) {
+        clearTimeout(loaderTimer);
+      }
     };
   }, [page, limit, search, security, reloadKey]);
 
@@ -96,11 +108,15 @@ function App() {
     try {
       await apiFetch('/api/sync', { method: 'POST' });
       // Re-fetch after the background sync has had time to process.
-      setTimeout(() => setReloadKey((k) => k + 1), SYNC_REFRESH_MS);
+      syncTimers.current.push(
+        window.setTimeout(() => setReloadKey((k) => k + 1), SYNC_REFRESH_MS),
+      );
     } catch (e) {
       console.error('Error syncing', e);
     } finally {
-      setTimeout(() => setSyncing(false), SYNC_REFRESH_MS);
+      syncTimers.current.push(
+        window.setTimeout(() => setSyncing(false), SYNC_REFRESH_MS),
+      );
     }
   };
 
@@ -136,6 +152,7 @@ function App() {
             type="text"
             className="search-input"
             placeholder="Search tickets..."
+            aria-label="Search tickets"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -204,4 +221,3 @@ function App() {
   )
 }
 
-export default App

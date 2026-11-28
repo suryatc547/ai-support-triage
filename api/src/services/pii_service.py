@@ -88,7 +88,7 @@ def _luhn_check(number: str) -> bool:
 def _redact_credit_cards(text: str) -> str:
     """Replace credit-card-shaped candidates only when they pass the Luhn checksum."""
 
-    def _replace(match):
+    def _replace(match: re.Match[str]) -> str:
         candidate = re.sub(r"[-\s]", "", match.group(0))
         if _luhn_check(candidate):
             return "[REDACTED_CREDIT_CARD]"

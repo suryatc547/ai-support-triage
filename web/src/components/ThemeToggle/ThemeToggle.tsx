@@ -48,6 +48,7 @@ export function ThemeToggle() {
           type="button"
           className={`theme-toggle-btn ${theme === opt.value ? 'active' : ''}`}
           onClick={() => setTheme(opt.value)}
+          aria-pressed={theme === opt.value}
         >
           {opt.label}
         </button>

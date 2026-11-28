@@ -2,7 +2,10 @@ import email
 import imaplib
 import json
 import logging
+from email.message import Message
 from email.policy import default
+
+from sqlalchemy.orm import Session
 
 from ..configs.config import email_forwarding_enabled, imap_config
 from ..logging_config import new_trace_id, trace_context
@@ -13,7 +16,7 @@ from .mail_analyzer import is_support_email
 from .pii_service import redact_pii
 from .rag import process_ticket_via_rag
 from .security_analyzer import refine_result
-from .validation_service import validate_email
+from .validation_service import Finding, validate_email
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +27,7 @@ _SEEN_FLAG = "(\\Seen)"
 _IMAP_SOCKET_TIMEOUT = 45
 
 
-def _extract_body(msg) -> str:
+def _extract_body(msg: Message) -> str:
     """Extract the plain-text body from an email message, preferring text/plain parts."""
     if msg.is_multipart():
         for part in msg.iter_parts():
@@ -34,7 +37,7 @@ def _extract_body(msg) -> str:
     return msg.get_content()
 
 
-def _findings_to_json(findings) -> str:
+def _findings_to_json(findings: list[Finding]) -> str:
     """Encode validation findings as a compact JSON string for storage."""
     return json.dumps(
         [{"type": f.type, "severity": f.severity, "message": f.message} for f in findings]
@@ -42,7 +45,10 @@ def _findings_to_json(findings) -> str:
 
 
 def _ingest_message(
-    msg, db, providers: list | None = None, security_providers: list | None = None
+    msg: Message,
+    db: Session,
+    providers: list | None = None,
+    security_providers: list | None = None,
 ) -> dict:
     """Run the full per-message pipeline and persist the resulting ticket.
 
@@ -242,7 +248,7 @@ def _ingest_message(
     return summary
 
 
-def fetch_and_process_emails():
+def fetch_and_process_emails() -> None:
     """Run one IMAP sync, tagging every log line with a `sync-*` trace ID.
 
     Background tasks spawned by the API do not inherit the HTTP request trace
@@ -256,7 +262,7 @@ def fetch_and_process_emails():
     logger.info("END IMAP sync run %s", run_id)
 
 
-def _run_imap_sync():
+def _run_imap_sync() -> None:
     """Fetch unread emails and persist the resulting tickets.
 
     Each message is first run through a lightweight pre-LLM analyzer:

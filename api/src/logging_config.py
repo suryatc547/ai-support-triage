@@ -11,6 +11,7 @@ column is always present and unambiguous.
 import logging
 import re
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -57,7 +58,7 @@ def sanitise_trace_id(value: str | None) -> str:
 
 
 @contextmanager
-def trace_context(trace_id: str):
+def trace_context(trace_id: str) -> Iterator[None]:
     """Run a block with ``trace_id`` active, restoring the previous value after."""
     token = request_id_var.set(trace_id)
     try:
